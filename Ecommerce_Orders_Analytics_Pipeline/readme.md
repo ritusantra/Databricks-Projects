@@ -1,17 +1,17 @@
 # Ecommerce Orders Analytics Pipeline - Medallion Architecture with Delta Lake, Unity Catalog, and Spark Declarative Pipelines
 
 ## Overview
-This project implements a scalable **Ecommerce Orders Analytics Pipeline** using the **Medallion Architecture** on **Databricks**. Databricks **Lakeflow Job** ingests raw CSV data from Volume Storage and progressively transforms it through Bronze, Silver, and Gold layers using **Spark Declarative Pipelines** on **Delta Lake**. Gold layer outputs are exposed to a **Dashboard** for reporting and to a **Genie AI Agent** for natural-language business insights, with all pipeline assets governed end-to-end under **Unity Catalog**.
+This project implements a scalable **Ecommerce Orders Analytics Pipeline** using the **Medallion Architecture** on **Databricks**. Orchestrated by a single Databricks **Lakeflow Job**, the pipeline ingests data from **PostgreSQL (NeonDB)** via **Lakeflow Connect** alongside raw **CSV** files from **Unity Catalog Volume Storage** using **Auto Loader**. Data is progressively refined through Bronze, Silver, and Gold layers using **Spark Declarative Pipelines** on **Delta Lake**. Gold layer materialized views power an **AI/BI Dashboard** for visual reporting and a **Genie AI Agent** for natural-language business insights, with all pipeline assets governed end-to-end under **Unity Catalog**.
 
 ---
 
 ## Architecture 
-<img width="1212" height="531" alt="image" src="https://github.com/user-attachments/assets/0b34012a-e76c-450b-97cd-806d449f7fa3" />
+<img width="1565" height="608" alt="image" src="https://github.com/user-attachments/assets/860464e6-ac89-4015-b724-d2065e92b2a0" />
 
 ---
 
 ## Tech Stack
-* **Ingestion:** Databricks Auto Loader (cloudFiles)
+* **Ingestion:** PostgreSQL Database, Databricks Auto Loader (cloudFiles)
 * **Orchestration:** Databricks Lakeflow Job, Spark Declarative Pipelines
 * **Storage:** Delta Lake (Bronze / Silver / Gold)
 * **Governance:** Unity Catalog
@@ -21,16 +21,16 @@ This project implements a scalable **Ecommerce Orders Analytics Pipeline** using
 
 ## Data Pipeline
 
-<img width="1399" height="254" alt="image" src="https://github.com/user-attachments/assets/97138bca-55a2-4b21-9f17-bfcd12dde9e4" />
+<img width="1614" height="513" alt="image" src="https://github.com/user-attachments/assets/1f83cd5a-351f-48ad-97aa-fb252d883c2a" />
 
 ---
 
 ### Key Features
-* **Auto Loader for incremental ingestion** - new CSV files dropped into Volume Storage are automatically detected and processed without full reprocessing, using Auto Loader's `cloudFiles`
+* **Hybrid incremental ingestion** - combines Lakeflow Connect (PostgreSQL into a managed Landing streaming table) and Auto Loader (incremental file detection from Volume Storage) so new data is processed without full source re-extraction
 * **Declarative pipeline orchestration** - Bronze, Silver, and Gold transformations are defined declaratively via Spark Declarative Pipelines, giving automatic dependency resolution, and lineage tracking
 * **Streaming-first design** - Bronze and Silver are implemented as streaming tables so data flows through the medallion layers continuously as new files arrive
 * **Quarantine of invalid records** - rows that fail data quality expectations at the Silver stage are routed to a quarantine path rather than silently dropped or allowed to corrupt downstream tables
-* **Materialized Gold layer** - the Gold layer is a materialized view, so it is automatically and efficiently refreshed whenever upstream Silver data changes, without needing a separate manual refresh job
+* **Materialized Gold layer** - the Gold layer is a materialized views for customer, product, and country analytics; it is automatically and efficiently refreshed whenever upstream Silver data changes, without needing a separate manual refresh job
 * **Unity Catalog governance** - every table across Bronze, Silver, and Gold is registered in Unity Catalog, giving centralized access control, lineage, and discoverability across the whole job
 * **Genie AI Agent for self-serve insights** - business users can ask plain-language questions over the Gold layer without needing to write SQL
 * **Single orchestrated job** - the entire flow (ingestion through Gold) runs as one Databricks Lakeflow Job, simplifying scheduling, monitoring, and failure handling
@@ -39,15 +39,17 @@ This project implements a scalable **Ecommerce Orders Analytics Pipeline** using
 ## Data Flow
  
 ### Ingestion
-* Raw CSV files land in Volume Storage as they arrive from the source system
-* Auto Loader (`cloudFiles` format) continuously watches the volume and picks up new files incrementally, tracking already-processed files so nothing is re-ingested
-* Auto Loader handles schema inference on first read and evolves the schema automatically as new columns appear in later files
+* PostgreSQL via Lakeflow Connect: Operational database tables from PostgreSQL (NeonDB) are ingested incrementally into a Unity Catalog-managed Landing Delta streaming table
+* CSV via Volume Storage & Auto Loader: Raw CSV files land in Unity Catalog Volume Storage, where Auto Loader (cloudFiles) continuously detects new files incrementally
+<img width="704" height="509" alt="image" src="https://github.com/user-attachments/assets/9318f8a4-c881-44a4-b2f0-8368e66976b8" />
+
   
 ### Bronze
 * A Bronze schema/streaming table is created via Spark Declarative Pipelines to land the raw data coming out of Auto Loader
 * Data is written with minimal transformation, preserving the original structure, column names, and values from the source CSVs for full traceability back to the raw files
 * Because it is a streaming table, Bronze is continuously appended to as Auto Loader delivers new micro-batches, rather than being rebuilt on each run
-  <img width="507" height="541" alt="image" src="https://github.com/user-attachments/assets/fa2cc6d9-ed21-48bb-9c8f-cb1da6be777b" />
+<img width="471" height="571" alt="image" src="https://github.com/user-attachments/assets/3850e5a3-480c-44c4-9cb5-4d7928bd5adb" />
+
 
 ### Silver
 * A Silver streaming table is created from the Bronze streaming table using Spark Declarative Pipelines
@@ -62,7 +64,8 @@ This project implements a scalable **Ecommerce Orders Analytics Pipeline** using
 
 
 ### Gold
-* A Gold Materialized View is built by combining and aggregating Silver streaming tables into an analytics-ready dataset
+* A Gold Materialized Views is built by combining and aggregating Silver streaming tables into an analytics-ready dataset for customer, product and country analytics
+* join and aggregate the cleaned Silver streaming tables into business-ready dimensional and fact datasets for customer, product, and sales analytics
 * Because it's a materialized view rather than a plain table, Databricks automatically keeps it up to date as the underlying Silver data changes, recomputing only what's needed
 * This is the layer intended for direct consumption by BI tools and the Genie AI Agent - it should already be shaped for reporting (clean grain, business-friendly column names, key metrics/aggregates pre-computed where useful)
 <img width="959" height="560" alt="image" src="https://github.com/user-attachments/assets/7b94350e-a921-45cd-bc70-b28f87a9fa0e" />
@@ -70,7 +73,7 @@ This project implements a scalable **Ecommerce Orders Analytics Pipeline** using
 ---
 
 ### Consumption
-* **Dashboard** - the Gold Materialized View is connected directly to a Databricks Dashboard for standard visual reporting and monitoring of key metrics
+* **AI/BI Dashboard** - the Gold Materialized View is connected directly to a Databricks Dashboard for standard visual reporting and monitoring of key metrics
 * **Genie AI Agent** - the same Gold layer also powers a Genie AI Agent, which is configured to answer natural-language business questions (e.g. sales trends, customer/product breakdowns) directly against the Gold tables, without requiring the end user to write any SQL
 <img width="1670" height="805" alt="image" src="https://github.com/user-attachments/assets/e4235e21-d156-4eb7-af6e-55e5feb62804" />
 <img width="1654" height="797" alt="image" src="https://github.com/user-attachments/assets/8600b62e-75be-4d7e-a022-cc145efe4de2" />

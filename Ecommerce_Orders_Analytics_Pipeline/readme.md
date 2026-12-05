@@ -68,15 +68,16 @@ This project implements a scalable **Ecommerce Orders Analytics Pipeline** using
 * join and aggregate the cleaned Silver streaming tables into business-ready dimensional and fact datasets for customer, product, and sales analytics
 * Because it's a materialized view rather than a plain table, Databricks automatically keeps it up to date as the underlying Silver data changes, recomputing only what's needed
 * This is the layer intended for direct consumption by BI tools and the Genie AI Agent - it should already be shaped for reporting (clean grain, business-friendly column names, key metrics/aggregates pre-computed where useful)
-<img width="959" height="560" alt="image" src="https://github.com/user-attachments/assets/7b94350e-a921-45cd-bc70-b28f87a9fa0e" />
+<img width="904" height="569" alt="image" src="https://github.com/user-attachments/assets/cbbc5605-4317-46ad-b09f-beacc67a7d3b" />
+
 
 ---
 
 ### Consumption
 * **AI/BI Dashboard** - the Gold Materialized View is connected directly to a Databricks Dashboard for standard visual reporting and monitoring of key metrics
 * **Genie AI Agent** - the same Gold layer also powers a Genie AI Agent, which is configured to answer natural-language business questions (e.g. sales trends, customer/product breakdowns) directly against the Gold tables, without requiring the end user to write any SQL
-<img width="1670" height="805" alt="image" src="https://github.com/user-attachments/assets/e4235e21-d156-4eb7-af6e-55e5feb62804" />
-<img width="1654" height="797" alt="image" src="https://github.com/user-attachments/assets/8600b62e-75be-4d7e-a022-cc145efe4de2" />
+<img width="1732" height="818" alt="image" src="https://github.com/user-attachments/assets/4374e831-d8ee-4f59-b406-72947859ceb8" />
+<img width="1663" height="795" alt="image" src="https://github.com/user-attachments/assets/b8f22494-c6d4-4807-9a73-a80d3bde98cd" />
 
 ---
 ### Governance
